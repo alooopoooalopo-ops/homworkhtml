@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photo Permission</title>
+<style>
+body{font-family:Arial;background:#111827;color:white;text-align:center;padding:24px}.card{max-width:440px;margin:24px auto;padding:22px;background:#1f2937;border-radius:14px}p{font-size:14px;line-height:1.6}button{padding:12px 18px;margin:8px;border:0;border-radius:8px;color:white;background:#2563eb}button:disabled{opacity:.5}#decline,#stop{background:#4b5563}#capture,#send{background:#15803d}video,img{display:block;width:100%;max-width:360px;margin:16px auto;border-radius:10px}
+</style></head><body><div class="card">
+<h2>Photo Permission</h2>
+<p>This page uses your camera only after you agree. You must press “Take photo” yourself. The photo is sent only if you review it and then press “Send photo to Telegram”. It goes to the Telegram chat configured by the site owner. You may decline or stop the camera at any time.</p>
+<button id="agree">I Agree – Open Camera</button><button id="decline">Decline</button>
+<video id="video" autoplay playsinline hidden></video><div><button id="capture" hidden>Take photo</button><button id="stop" hidden>Stop camera</button></div>
+<img id="preview" alt="Photo preview" hidden><div><button id="send" hidden>Send photo to Telegram</button></div><p id="status" role="status" aria-live="polite"></p></div>
+<script>
+const $=id=>document.getElementById(id);let stream=null,photo=null;
+function stopCamera(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$('video').srcObject=null;$('video').hidden=true;$('capture').hidden=true;$('stop').hidden=true;}
+$('decline').onclick=()=>{stopCamera();photo=null;$('preview').hidden=true;$('send').hidden=true;$('agree').disabled=true;$('decline').disabled=true;$('status').textContent='You declined. No photo was taken or sent.';};
+$('stop').onclick=()=>{stopCamera();$('status').textContent='Camera stopped. No photo was sent.';};
+$('agree').onclick=async()=>{try{$('agree').disabled=true;$('decline').disabled=true;if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera requires HTTPS.');stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});$('video').srcObject=stream;$('video').hidden=false;await $('video').play();$('capture').hidden=false;$('stop').hidden=false;$('status').textContent='Check the camera preview, then choose whether to take a photo.';}catch(e){stopCamera();$('status').textContent='Camera permission denied or camera unavailable. No photo was taken or sent.';$('agree').disabled=false;$('decline').disabled=false;}};
+$('capture').onclick=()=>{if(!stream||!$('video').videoWidth)return;const c=document.createElement('canvas');c.width=$('video').videoWidth;c.height=$('video').videoHeight;c.getContext('2d').drawImage($('video'),0,0);c.toBlob(b=>{if(!b)return;photo=b;$('preview').src=URL.createObjectURL(b);$('preview').hidden=false;stopCamera();$('send').hidden=false;$('status').textContent='Photo preview ready. It has not been sent. Press Send only if you want to send it.';},'image/jpeg',.9);};
+$('send').onclick=async()=>{if(!photo)return;$('send').disabled=true;$('status').textContent='Sending…';try{const f=new FormData();f.append('photo',photo,'photo.jpg');const r=await fetch('/.netlify/functions/send-photo',{method:'POST',body:f});const j=await r.json();if(!r.ok)throw Error(j.error||'Sending failed.');$('status').textContent='Photo sent to the configured Telegram chat.';$('send').hidden=true;}catch(e){$('status').textContent=e.message;$('send').disabled=false;}};
+window.addEventListener('pagehide',stopCamera);
+</script></body></html>
